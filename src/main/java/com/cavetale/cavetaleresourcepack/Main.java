@@ -27,9 +27,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -135,6 +138,7 @@ public final class Main {
         buildDefaultFont(dest, dest.resolve("assets/minecraft/font"), false);
         buildMytemsAnimations();
         buildFarming();
+        buildEquipment(SOURCE, dest);
         // Pack it up
         final Path zipPath = Paths.get("target/Cavetale.zip");
         final Path sha1Path = Paths.get("target/Cavetale.zip.sha1");
@@ -851,6 +855,44 @@ public final class Main {
             final ItemsModel itemsModel = new ItemsModel();
             final ItemModelModel itemModel = itemsModel.makeModel(packPathValue.toString());
             Json.save(itemsModelPath.toFile(), itemsModel, !doObfuscate);
+        }
+    }
+
+    private record EquipmentLayer(String texture) { }
+
+    private static void buildEquipment(final Path source, final Path dest) throws IOException {
+        final Path textureSource = source.resolve("assets/mytems/textures/equipment");
+        final Map<String, Map<String, List<EquipmentLayer>>> layersByName = new TreeMap<>();
+        for (final String layer : List.of("humanoid", "humanoid_leggings", "wings")) {
+            final Path layerSource = textureSource.resolve(layer.equals("wings") ? "humanoid_wings" : layer);
+            if (!Files.exists(layerSource)) continue;
+            final List<Path> textures;
+            try (Stream<Path> files = Files.list(layerSource)) {
+                textures = files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".png"))
+                    .sorted()
+                    .toList();
+            }
+            for (final Path texture : textures) {
+                final String filename = texture.getFileName().toString();
+                final String name = filename.substring(0, filename.length() - ".png".length());
+                if (!name.matches("[a-z0-9._-]+")) {
+                    throw new IOException("Invalid equipment texture name: " + texture);
+                }
+                final PackPath path = PackPath.mytems("entity/equipment/" + layer, name);
+                final PackPath outputPath = registerPackPath(texturePathMap, path);
+                copyPng(texture, dest.resolve(outputPath.toPath("textures", ".png")));
+                final EquipmentLayer equipmentLayer = new EquipmentLayer(outputPath.getNamespace() + ":" + outputPath.getFilename());
+                layersByName.computeIfAbsent(name, key -> new LinkedHashMap<>())
+                    .put(layer, List.of(equipmentLayer));
+            }
+        }
+        if (layersByName.isEmpty()) return;
+        final Path equipmentDest = dest.resolve("assets/mytems/equipment");
+        Files.createDirectories(equipmentDest);
+        for (final Map.Entry<String, Map<String, List<EquipmentLayer>>> entry : layersByName.entrySet()) {
+            final Path modelDest = equipmentDest.resolve(entry.getKey() + ".json");
+            Json.save(modelDest.toFile(), Map.of("layers", entry.getValue()), !doObfuscate);
         }
     }
 

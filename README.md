@@ -38,6 +38,21 @@ Where the mcmeta file is absent in the source resourcepack for an
 animated Mytems texture, it will be synthesized provided the Mytems
 enum provides an Animation instance.
 
+## Equipment overlays
+
+Put each overlay PNG under `src/resourcepack/assets/mytems/textures/equipment`.
+Use the same basename across any layers that belong to one equipment asset.
+
+- `humanoid/name.png` for helmets, chestplates, and boots
+- `humanoid_leggings/name.png` for leggings
+- `humanoid_wings/name.png` for wings
+
+The builder creates `assets/mytems/equipment/name.json` from the layers
+present. Mytems can assign `mytems:name` as the equippable asset ID in
+either build mode. The packaged PNGs live under
+`assets/mytems/textures/entity/equipment` in the `humanoid`,
+`humanoid_leggings`, and `wings` folders.
+
 ## Build Default Font
 
 TODO write me a procedure so I don't forget each time a new version is
