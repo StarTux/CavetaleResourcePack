@@ -1,6 +1,6 @@
 {
     "providers": [
-        {"type": "bitmap","file": "cavetale:font/space.png","ascent": -32768,"height": -10,"chars": ["\uE001"]},
+        {"type": "space","advances": {"\uE001": -8}},
         {"type": "bitmap","file": "cavetale:font/raid_reward.png","ascent": 130,"height": 256,"chars": ["\uE101"]}
     ]
 }
