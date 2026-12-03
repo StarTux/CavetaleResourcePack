@@ -27,12 +27,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Random;
-import java.util.Set;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -40,15 +37,13 @@ import javax.imageio.ImageIO;
 import org.bukkit.Material;
 
 public final class Main {
-    private static Random random = new Random();
-    private static Set<String> usedNames = new HashSet<>();
     static boolean doObfuscate = false;
     static boolean verbose = false;
     static boolean doMakeVanillaItems = false;
     static Map<PackPath, PackPath> texturePathMap = new HashMap<>();
     static Map<PackPath, PackPath> modelPathMap = new HashMap<>();
     static Map<PackPath, BufferedImage> textureImageMap = new HashMap<>();
-    static int nextRandomFile;
+    private static int nextObfuscatedFile;
     static Path vanillaPath = null;
     static final Path SOURCE = Path.of("src/resourcepack");
     static final Path DEST = Paths.get("target/resourcepack");
@@ -161,8 +156,8 @@ public final class Main {
             final Path itemsModelPath = MYTEMS_ITEMS.resolve(mytems.id + ".json");
             final ItemsModel itemsModel = new ItemsModel();
             if (mytems.category == MytemsCategory.POCKET_MOB) {
-                PackPath packPath = PackPath.mytemsItem("pocket_mob");
-                if (doObfuscate) packPath = modelPathMap.get(packPath);
+                final PackPath path = PackPath.mytemsItem("pocket_mob");
+                final PackPath packPath = modelPathMap.getOrDefault(path, path);
                 final ItemModelModel itemModel = itemsModel.makeModel(packPath.toString());
                 final PocketMobType type = PocketMobType.of(mytems);
                 itemModel.addDyeTint(type.layer0 | 0xff000000);
@@ -237,16 +232,10 @@ public final class Main {
                     modelJson.setTexture("layer1", texturePath.toString());
                 }
             }
-            PackPath modelPackPath = PackPath.mytemsItem(mytems.id);
-            if (doObfuscate) {
-                PackPath obfuscated = PackPath.mytemsItem(randomFileName());
-                if (verbose) {
-                    System.out.println("buildMytemModels " + modelPackPath + " => " + obfuscated);
-                }
-                modelPathMap.put(modelPackPath, obfuscated);
-                modelPackPath = obfuscated;
-            } else {
-                modelPathMap.put(modelPackPath, modelPackPath);
+            final PackPath modelPathKey = PackPath.mytemsItem(mytems.id);
+            final PackPath modelPackPath = registerPackPath(modelPathMap, modelPathKey);
+            if (verbose && !modelPathKey.equals(modelPackPath)) {
+                System.out.println("buildMytemModels " + modelPathKey + " => " + modelPackPath);
             }
             Path modelDest = dest.resolve(modelPackPath.toPath("models", ".json"));
             Files.createDirectories(modelDest.getParent());
@@ -259,20 +248,12 @@ public final class Main {
                 // We simply probe a few pulling numbers.  This is not
                 // elegant but it should work.
                 for (int i = 0; i < 100; i += 1) {
-                    PackPath bowPullingTexturePath = PackPath.mytemsItem(mytems.id + "_pulling_" + i);
-                    if (!texturePathMap.containsKey(bowPullingTexturePath)) {
-                        continue;
-                    }
-                    PackPath bowPullingModelPath = PackPath.mytemsItem(mytems.id + "_pulling_" + i);
-                    if (doObfuscate) bowPullingTexturePath = texturePathMap.getOrDefault(bowPullingTexturePath, bowPullingTexturePath);
-                    boolean modelExists = modelPathMap.containsKey(bowPullingModelPath);
-                    if (doObfuscate) bowPullingModelPath = modelPathMap.getOrDefault(bowPullingModelPath, bowPullingModelPath);
-                    if (!modelExists) { // make model if necessary
-                        if (doObfuscate) {
-                            PackPath tmp = PackPath.mytemsItem(randomFileName());
-                            modelPathMap.put(bowPullingModelPath, tmp);
-                            bowPullingModelPath = tmp;
-                        }
+                    final PackPath path = PackPath.mytemsItem(mytems.id + "_pulling_" + i);
+                    final PackPath bowPullingTexturePath = texturePathMap.get(path);
+                    if (bowPullingTexturePath == null) continue;
+                    PackPath bowPullingModelPath = modelPathMap.get(path);
+                    if (bowPullingModelPath == null) {
+                        bowPullingModelPath = registerPackPath(modelPathMap, path);
                         ModelJson bowPullingModelJson = new ModelJson();
                         bowPullingModelJson.parent = "item/generated";
                         bowPullingModelJson.setTexture("layer0", bowPullingTexturePath.toString());
@@ -286,15 +267,10 @@ public final class Main {
             } else if (mytems.material == Material.SHIELD) {
                 // Shield blocking
                 System.out.println("Shield: " + mytems);
-                PackPath shieldBlockingModelPath = PackPath.mytemsItem(mytems.id + "_blocking");
-                boolean modelExists = modelPathMap.containsKey(shieldBlockingModelPath);
-                if (doObfuscate) shieldBlockingModelPath = modelPathMap.getOrDefault(shieldBlockingModelPath, shieldBlockingModelPath);
-                if (!modelExists) { // make model if necessary
-                    if (doObfuscate) {
-                        PackPath tmp = PackPath.mytemsItem(randomFileName());
-                        modelPathMap.put(shieldBlockingModelPath, tmp);
-                        shieldBlockingModelPath = tmp;
-                    }
+                final PackPath path = PackPath.mytemsItem(mytems.id + "_blocking");
+                PackPath shieldBlockingModelPath = modelPathMap.get(path);
+                if (shieldBlockingModelPath == null) {
+                    shieldBlockingModelPath = registerPackPath(modelPathMap, path);
                     ModelJson shieldBlockingModelJson = new ModelJson();
                     PackPath templateShieldBlockingPath = PackPath.mytemsItem("template_shield_blocking");
                     shieldBlockingModelJson.parent = modelPathMap.getOrDefault(templateShieldBlockingPath, templateShieldBlockingPath).toString();
@@ -318,18 +294,12 @@ public final class Main {
                 int j = 0;
                 for (int i = 0; i < 360; i += 1) {
                     String istring = String.format("%03d", i);
-                    PackPath compassTexturePath = PackPath.mytemsItem(mytems.id + "_" + istring);
-                    if (!texturePathMap.containsKey(compassTexturePath)) continue;
-                    PackPath compassModelPath = PackPath.mytemsItem(mytems.id + "_" + istring);
-                    if (doObfuscate) compassTexturePath = texturePathMap.getOrDefault(compassTexturePath, compassTexturePath);
-                    boolean modelExists = modelPathMap.containsKey(compassModelPath);
-                    if (doObfuscate) compassModelPath = modelPathMap.getOrDefault(compassModelPath, compassModelPath);
-                    if (!modelExists) { // make model if necessary
-                        if (doObfuscate) {
-                            PackPath tmp = PackPath.mytemsItem(randomFileName());
-                            modelPathMap.put(compassModelPath, tmp);
-                            compassModelPath = tmp;
-                        }
+                    final PackPath path = PackPath.mytemsItem(mytems.id + "_" + istring);
+                    final PackPath compassTexturePath = texturePathMap.get(path);
+                    if (compassTexturePath == null) continue;
+                    PackPath compassModelPath = modelPathMap.get(path);
+                    if (compassModelPath == null) {
+                        compassModelPath = registerPackPath(modelPathMap, path);
                         ModelJson compassModelJson = new ModelJson();
                         compassModelJson.parent = "item/generated";
                         compassModelJson.setTexture("layer0", compassTexturePath.toString());
@@ -364,8 +334,8 @@ public final class Main {
         for (Mytems mytems : Mytems.values()) {
             if (mytems.animation == null) continue;
             AnimationJson.Container json = AnimationJson.ofMytemsAnimation(mytems.animation);
-            PackPath packPath = PackPath.mytems("item", mytems.id);
-            if (doObfuscate) packPath = texturePathMap.getOrDefault(packPath, packPath);
+            final PackPath texturePath = PackPath.mytemsItem(mytems.id);
+            final PackPath packPath = texturePathMap.getOrDefault(texturePath, texturePath);
             Path path = DEST.resolve(packPath.toPath("textures", ".png.mcmeta"));
             if (Files.isRegularFile(path)) {
                 System.err.println("Animation Exists: " + mytems + ", " + path);
@@ -394,9 +364,7 @@ public final class Main {
             PackPath clearPackPath;
             clearPackPath = PackPath.mytemsItem(mytems.id + "_font");
             if (!texturePathMap.containsKey(clearPackPath)) clearPackPath = PackPath.mytemsItem(mytems.id);
-            final PackPath packPath = doObfuscate
-                ? texturePathMap.get(clearPackPath)
-                : clearPackPath;
+            final PackPath packPath = texturePathMap.get(clearPackPath);
             if (packPath == null) throw new NullPointerException(mytems + ": packPath=null");
             FontProviderJson it;
             BufferedImage image = textureImageMap.get(clearPackPath);
@@ -446,7 +414,7 @@ public final class Main {
     /**
      * Find all texture files under the given directory and copy them
      * to their appropriate destination path. Put the obfuscated name
-     * in the texturePathMap if required.
+     * in the texturePathMap.
      * @param source root of the global source path
      * @param dest root the global dest path
      * @param the relative path
@@ -487,12 +455,11 @@ public final class Main {
             Path file = local.getFileName();
             if (file.toString().endsWith(".png")) {
                 Path relative2 = relative.resolve(file);
-                PackPath packPath = PackPath.fromPath(relative2);
-                PackPath packPathValue = doObfuscate ? packPath.withName(randomFileName()) : packPath;
+                final PackPath packPath = PackPath.fromPath(relative2);
+                final PackPath packPathValue = registerPackPath(texturePathMap, packPath);
                 if (verbose) {
                     System.out.println("makeTextureFiles " + packPath + " => " + packPathValue);
                 }
-                texturePathMap.put(packPath, packPathValue);
                 try {
                     BufferedImage image = copyPng(local, dest.resolve(packPathValue.toPath("textures", ".png")));
                     textureImageMap.put(packPath, image);
@@ -543,13 +510,10 @@ public final class Main {
         for (Path path : paths) {
             ModelJson modelJson = Json.load(source.resolve(path).toFile(), ModelJson.class);
             pathModelMap.put(path, modelJson);
-            PackPath modelPackPath = PackPath.fromPath(path);
-            if (doObfuscate) {
-                PackPath obfuscated = modelPackPath.withName(randomFileName());
-                if (verbose) {
-                    System.out.println("copyExistingModelFiles " + modelPackPath + " => " + obfuscated);
-                }
-                modelPathMap.put(modelPackPath, obfuscated);
+            final PackPath modelPackPath = PackPath.fromPath(path);
+            final PackPath outputPath = registerPackPath(modelPathMap, modelPackPath);
+            if (verbose && !modelPackPath.equals(outputPath)) {
+                System.out.println("copyExistingModelFiles " + modelPackPath + " => " + outputPath);
             }
             for (String key : modelJson.getTextureKeys()) {
                 String value = modelJson.getTexture(key);
@@ -568,12 +532,11 @@ public final class Main {
             if (modelJson.parent != null) {
                 PackPath parentPath = PackPath.fromString(modelJson.parent);
                 if (Objects.equals("mytems", parentPath.namespace)) {
-                    PackPath obfuscated = modelPathMap.get(parentPath);
-                    if (obfuscated != null) modelJson.parent = obfuscated.toString();
+                    final PackPath outputPath = modelPathMap.get(parentPath);
+                    if (outputPath != null) modelJson.parent = outputPath.toString();
                 }
             }
-            PackPath modelPackPath = PackPath.fromPath(path);
-            if (doObfuscate) modelPackPath = modelPathMap.get(modelPackPath);
+            final PackPath modelPackPath = modelPathMap.get(PackPath.fromPath(path));
             Path destPath = dest.resolve(modelPackPath.toPath("models", ".json"));
             Json.save(destPath.toFile(), modelJson, !doObfuscate);
             String name = pathMap.get(path);
@@ -594,8 +557,10 @@ public final class Main {
         }
     }
 
-    static String randomFileName() {
-        return Integer.toHexString(++nextRandomFile);
+    private static PackPath registerPackPath(final Map<PackPath, PackPath> pathMap, final PackPath path) {
+        final PackPath outputPath = doObfuscate ? path.withName(Integer.toHexString(++nextObfuscatedFile)) : path;
+        pathMap.put(path, outputPath);
+        return outputPath;
     }
 
     static boolean isHandheld(Mytems mytems) {
@@ -761,31 +726,6 @@ public final class Main {
     }
 
     /**
-     * Copy a JSON file containing a font, translating all file
-     * references to their obfuscated counterparts.
-     */
-    static void copyFontJson(final Path source, final Path dest, String filename) throws IOException {
-        if (!doObfuscate) {
-            copyJson(source, dest, filename);
-        } else {
-            FontJson json = Json.load(source.resolve(filename).toFile(), FontJson.class);
-            for (FontProviderJson provider : json.providers) {
-                String sourceFileName = provider.file;
-                sourceFileName = sourceFileName.substring(0, sourceFileName.length() - 4); // strip .png
-                final PackPath sourceFile = PackPath.fromString(sourceFileName);
-                final PackPath destFile = texturePathMap.get(sourceFile);
-                if (destFile == null) {
-                    throw new IllegalStateException("Unknown PackPath: " + sourceFile);
-                }
-                provider.file = destFile.toString() + ".png";
-            }
-            Path destPath = dest.resolve(filename);
-            Files.createDirectories(destPath.getParent());
-            Json.save(destPath.toFile(), json);
-        }
-    }
-
-    /**
      * Run this occasionally to amend the vanilla items list.
      */
     static void makeVanillaItemsFont() throws IOException {
@@ -885,8 +825,7 @@ public final class Main {
             final String key = growthStage.name().toLowerCase();
             final Path imgSrc = Path.of("src/farming/" + growthStage.getFarmingPlantType().name().toLowerCase() + "/" + key + ".png");
             final PackPath packPath = PackPath.mytemsItem(key);
-            final PackPath packPathValue = doObfuscate ? packPath.withName(randomFileName()) : packPath;
-            texturePathMap.put(packPath, packPathValue);
+            final PackPath packPathValue = registerPackPath(texturePathMap, packPath);
             final Path imgDst = DEST.resolve(packPathValue.toPath("textures", ".png"));
             copyPng(imgSrc, imgDst);
             // Model
@@ -894,14 +833,12 @@ public final class Main {
             modelJson.parent = switch (growthStage.getModel()) {
             case X -> "minecraft:block/cross";
             case XTALL -> {
-                PackPath path = PackPath.mytemsItem("billboard_x_tall");
-                if (doObfuscate) path = modelPathMap.getOrDefault(path, path);
-                yield path.toString();
+                final PackPath path = PackPath.mytemsItem("billboard_x_tall");
+                yield modelPathMap.getOrDefault(path, path).toString();
             }
             case X3TALL -> {
-                PackPath path = PackPath.mytemsItem("billboard_x_3tall");
-                if (doObfuscate) path = modelPathMap.getOrDefault(path, path);
-                yield path.toString();
+                final PackPath path = PackPath.mytemsItem("billboard_x_3tall");
+                yield modelPathMap.getOrDefault(path, path).toString();
             }
             default -> "minecraft:block/cross";
             };
