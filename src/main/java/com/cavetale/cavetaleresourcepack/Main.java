@@ -8,7 +8,7 @@ import com.cavetale.core.font.VanillaPaintings;
 import com.cavetale.mytems.Mytems;
 import com.cavetale.mytems.MytemsCategory;
 import com.cavetale.mytems.MytemsTag;
-import com.cavetale.mytems.farming.GrowthStage;
+import com.cavetale.mytems.farming.PlantModel;
 import com.cavetale.mytems.item.pocketmob.PocketMobType;
 import java.awt.image.BufferedImage;
 import java.io.FileOutputStream;
@@ -825,16 +825,16 @@ public final class Main {
     }
 
     private static void buildFarming() throws IOException {
-        for (GrowthStage growthStage : GrowthStage.values()) {
-            final String key = growthStage.name().toLowerCase();
-            final Path imgSrc = Path.of("src/farming/" + growthStage.getFarmingPlantType().name().toLowerCase() + "/" + key + ".png");
+        for (PlantModel plantModel : PlantModel.values()) {
+            final String key = plantModel.getAssetKey();
+            final Path imgSrc = Path.of("src", "farming", plantModel.getTextureFolder(), key + ".png");
             final PackPath packPath = PackPath.mytemsItem(key);
             final PackPath packPathValue = registerPackPath(texturePathMap, packPath);
             final Path imgDst = DEST.resolve(packPathValue.toPath("textures", ".png"));
             copyPng(imgSrc, imgDst);
             // Model
             final ModelJson modelJson = new ModelJson();
-            modelJson.parent = switch (growthStage.getModel()) {
+            modelJson.parent = switch (plantModel.getShape()) {
             case X -> "minecraft:block/cross";
             case XTALL -> {
                 final PackPath path = PackPath.mytemsItem("billboard_x_tall");
