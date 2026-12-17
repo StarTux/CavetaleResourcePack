@@ -834,18 +834,8 @@ public final class Main {
             copyPng(imgSrc, imgDst);
             // Model
             final ModelJson modelJson = new ModelJson();
-            modelJson.parent = switch (plantModel.getShape()) {
-            case X -> "minecraft:block/cross";
-            case XTALL -> {
-                final PackPath path = PackPath.mytemsItem("billboard_x_tall");
-                yield modelPathMap.getOrDefault(path, path).toString();
-            }
-            case X3TALL -> {
-                final PackPath path = PackPath.mytemsItem("billboard_x_3tall");
-                yield modelPathMap.getOrDefault(path, path).toString();
-            }
-            default -> "minecraft:block/cross";
-            };
+            // Farming stretches taller shapes with the display transformation.
+            modelJson.parent = "minecraft:block/tinted_cross";
             modelJson.setTexture("cross", packPathValue.toString());
             final Path modelDst = DEST.resolve(packPathValue.toPath("models", ".json"));
             Files.createDirectories(modelDst.getParent());
@@ -854,6 +844,7 @@ public final class Main {
             final Path itemsModelPath = MYTEMS_ITEMS.resolve(key + ".json");
             final ItemsModel itemsModel = new ItemsModel();
             final ItemModelModel itemModel = itemsModel.makeModel(packPathValue.toString());
+            itemModel.addCustomModelDataTint(0xffffff);
             Json.save(itemsModelPath.toFile(), itemsModel, !doObfuscate);
         }
     }

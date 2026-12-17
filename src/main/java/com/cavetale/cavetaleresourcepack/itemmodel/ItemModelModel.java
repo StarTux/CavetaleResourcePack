@@ -43,6 +43,12 @@ public final class ItemModelModel extends ItemModel {
         tints.add(new TintSourceDefault("minecraft:map_color", defaultValue));
     }
 
+    /** Read the color at the index of the item's custom model data colors. */
+    public void addCustomModelDataTint(final int defaultValue) {
+        if (tints == null) tints = new ArrayList<>();
+        tints.add(new TintSourceDefault("minecraft:custom_model_data", defaultValue));
+    }
+
     public void addTeamTint(final int defaultValue) {
         if (tints == null) tints = new ArrayList<>();
         tints.add(new TintSourceDefault("minecraft:team", defaultValue));
