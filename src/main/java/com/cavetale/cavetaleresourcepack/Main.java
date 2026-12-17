@@ -6,6 +6,9 @@ import com.cavetale.core.font.VanillaEffects;
 import com.cavetale.core.font.VanillaItems;
 import com.cavetale.core.font.VanillaPaintings;
 import com.cavetale.farming.PlantModel;
+import com.cavetale.farming.PlantVariant;
+import com.cavetale.farming.PlantVariety;
+import com.cavetale.farming.pest.PestModel;
 import com.cavetale.mytems.Mytems;
 import com.cavetale.mytems.MytemsCategory;
 import com.cavetale.mytems.MytemsTag;
@@ -26,11 +29,13 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import java.util.zip.Deflater;
@@ -825,28 +830,75 @@ public final class Main {
     }
 
     private static void buildFarming() throws IOException {
+        final Set<PlantModel> cropModels = EnumSet.noneOf(PlantModel.class);
+        for (PlantVariety variety : PlantVariety.values()) {
+            cropModels.addAll(variety.getCropModels());
+        }
         for (PlantModel plantModel : PlantModel.values()) {
             final String key = plantModel.getAssetKey();
             final Path imgSrc = Path.of("src", "farming", plantModel.getTextureFolder(), key + ".png");
-            final PackPath packPath = PackPath.mytemsItem(key);
-            final PackPath packPathValue = registerPackPath(texturePathMap, packPath);
-            final Path imgDst = DEST.resolve(packPathValue.toPath("textures", ".png"));
-            copyPng(imgSrc, imgDst);
-            // Model
-            final ModelJson modelJson = new ModelJson();
+            final PackPath packPathValue = registerPackPath(texturePathMap, PackPath.mytemsItem(key));
+            final BufferedImage image = copyPng(imgSrc, DEST.resolve(packPathValue.toPath("textures", ".png")));
             // Farming stretches taller shapes with the display transformation.
-            modelJson.parent = "minecraft:block/tinted_cross";
-            modelJson.setTexture("cross", packPathValue.toString());
-            final Path modelDst = DEST.resolve(packPathValue.toPath("models", ".json"));
-            Files.createDirectories(modelDst.getParent());
-            Json.save(modelDst.toFile(), modelJson, !doObfuscate);
-            // Items Model
-            final Path itemsModelPath = MYTEMS_ITEMS.resolve(key + ".json");
+            saveFarmingModel(packPathValue, "minecraft:block/tinted_cross", "cross");
+            final ItemModelModel normal = new ItemModelModel(packPathValue.toString());
+            normal.addCustomModelDataTint(0xffffff);
             final ItemsModel itemsModel = new ItemsModel();
-            final ItemModelModel itemModel = itemsModel.makeModel(packPathValue.toString());
-            itemModel.addCustomModelDataTint(0xffffff);
-            Json.save(itemsModelPath.toFile(), itemsModel, !doObfuscate);
+            if (!cropModels.contains(plantModel)) {
+                itemsModel.model(normal);
+            } else {
+                // Pest damage is baked into copies of the texture.
+                final ItemModelSelect select = ItemModelSelect.customModelData(0);
+                select.setFallback(normal);
+                for (PlantVariant variant : PlantVariant.values()) {
+                    if (variant.getKey() == null) continue;
+                    final PackPath variantPath = registerPackPath(texturePathMap, PackPath.mytemsItem(key + "_" + variant.getKey()));
+                    final Path variantDst = DEST.resolve(variantPath.toPath("textures", ".png"));
+                    final Path variantSrc = imgSrc.resolveSibling(key + "_" + variant.getKey() + ".png");
+                    if (Files.isRegularFile(variantSrc)) {
+                        // Hand-drawn variants take precedence.
+                        copyPng(variantSrc, variantDst);
+                    } else {
+                        Files.createDirectories(variantDst.getParent());
+                        ImageIO.write(PlantVariants.make(image, variant, key), "png", variantDst.toFile());
+                    }
+                    saveFarmingModel(variantPath, "minecraft:block/tinted_cross", "cross");
+                    final ItemModelModel variantModel = new ItemModelModel(variantPath.toString());
+                    variantModel.addCustomModelDataTint(0xffffff);
+                    select.addCase(variant.getKey(), variantModel);
+                }
+                itemsModel.model(select);
+            }
+            Json.save(MYTEMS_ITEMS.resolve(key + ".json").toFile(), itemsModel, !doObfuscate);
         }
+        for (PestModel pestModel : PestModel.values()) {
+            final String key = pestModel.getAssetKey();
+            final Path imgSrc = Path.of("src", "farming", "pest", key + ".png");
+            final ItemsModel itemsModel = new ItemsModel();
+            if (Files.isRegularFile(imgSrc)) {
+                final PackPath packPathValue = registerPackPath(texturePathMap, PackPath.mytemsItem(key));
+                copyPng(imgSrc, DEST.resolve(packPathValue.toPath("textures", ".png")));
+                if (pestModel.isCross()) {
+                    saveFarmingModel(packPathValue, "minecraft:block/cross", "cross");
+                } else {
+                    saveFarmingModel(packPathValue, "minecraft:item/generated", "layer0");
+                }
+                itemsModel.makeModel(packPathValue.toString());
+            } else {
+                // Placeholder until the texture exists.
+                itemsModel.makeModel(pestModel.getFallbackModel());
+            }
+            Json.save(MYTEMS_ITEMS.resolve(key + ".json").toFile(), itemsModel, !doObfuscate);
+        }
+    }
+
+    private static void saveFarmingModel(final PackPath texture, final String parent, final String textureKey) throws IOException {
+        final ModelJson modelJson = new ModelJson();
+        modelJson.parent = parent;
+        modelJson.setTexture(textureKey, texture.toString());
+        final Path modelDst = DEST.resolve(texture.toPath("models", ".json"));
+        Files.createDirectories(modelDst.getParent());
+        Json.save(modelDst.toFile(), modelJson, !doObfuscate);
     }
 
     private record EquipmentLayer(String texture) { }

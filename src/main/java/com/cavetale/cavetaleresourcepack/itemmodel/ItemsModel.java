@@ -14,6 +14,11 @@ public final class ItemsModel implements Serializable {
         return this;
     }
 
+    public ItemsModel model(final ItemModel itemModel) {
+        this.model = itemModel;
+        return this;
+    }
+
     public ItemModelModel makeModel(String modelPath) {
         ItemModelModel modelModel = new ItemModelModel();
         modelModel.setModel(modelPath);
