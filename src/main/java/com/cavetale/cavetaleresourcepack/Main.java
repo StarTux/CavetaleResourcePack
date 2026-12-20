@@ -8,7 +8,6 @@ import com.cavetale.core.font.VanillaPaintings;
 import com.cavetale.farming.PlantModel;
 import com.cavetale.farming.PlantVariant;
 import com.cavetale.farming.PlantVariety;
-import com.cavetale.farming.pest.PestModel;
 import com.cavetale.mytems.Mytems;
 import com.cavetale.mytems.MytemsCategory;
 import com.cavetale.mytems.MytemsTag;
@@ -840,7 +839,7 @@ public final class Main {
             final PackPath packPathValue = registerPackPath(texturePathMap, PackPath.mytemsItem(key));
             final BufferedImage image = copyPng(imgSrc, DEST.resolve(packPathValue.toPath("textures", ".png")));
             // Farming stretches taller shapes with the display transformation.
-            saveFarmingModel(packPathValue, "minecraft:block/tinted_cross", "cross");
+            saveFarmingModel(packPathValue);
             final ItemModelModel normal = new ItemModelModel(packPathValue.toString());
             normal.addCustomModelDataTint(0xffffff);
             final ItemsModel itemsModel = new ItemsModel();
@@ -862,7 +861,7 @@ public final class Main {
                         Files.createDirectories(variantDst.getParent());
                         ImageIO.write(PlantVariants.make(image, variant, key), "png", variantDst.toFile());
                     }
-                    saveFarmingModel(variantPath, "minecraft:block/tinted_cross", "cross");
+                    saveFarmingModel(variantPath);
                     final ItemModelModel variantModel = new ItemModelModel(variantPath.toString());
                     variantModel.addCustomModelDataTint(0xffffff);
                     select.addCase(variant.getKey(), variantModel);
@@ -871,31 +870,12 @@ public final class Main {
             }
             Json.save(MYTEMS_ITEMS.resolve(key + ".json").toFile(), itemsModel, !doObfuscate);
         }
-        for (PestModel pestModel : PestModel.values()) {
-            final String key = pestModel.getAssetKey();
-            final Path imgSrc = Path.of("src", "farming", "pest", key + ".png");
-            final ItemsModel itemsModel = new ItemsModel();
-            if (Files.isRegularFile(imgSrc)) {
-                final PackPath packPathValue = registerPackPath(texturePathMap, PackPath.mytemsItem(key));
-                copyPng(imgSrc, DEST.resolve(packPathValue.toPath("textures", ".png")));
-                if (pestModel.isCross()) {
-                    saveFarmingModel(packPathValue, "minecraft:block/cross", "cross");
-                } else {
-                    saveFarmingModel(packPathValue, "minecraft:item/generated", "layer0");
-                }
-                itemsModel.makeModel(packPathValue.toString());
-            } else {
-                // Placeholder until the texture exists.
-                itemsModel.makeModel(pestModel.getFallbackModel());
-            }
-            Json.save(MYTEMS_ITEMS.resolve(key + ".json").toFile(), itemsModel, !doObfuscate);
-        }
     }
 
-    private static void saveFarmingModel(final PackPath texture, final String parent, final String textureKey) throws IOException {
+    private static void saveFarmingModel(final PackPath texture) throws IOException {
         final ModelJson modelJson = new ModelJson();
-        modelJson.parent = parent;
-        modelJson.setTexture(textureKey, texture.toString());
+        modelJson.parent = "minecraft:block/tinted_cross";
+        modelJson.setTexture("cross", texture.toString());
         final Path modelDst = DEST.resolve(texture.toPath("models", ".json"));
         Files.createDirectories(modelDst.getParent());
         Json.save(modelDst.toFile(), modelJson, !doObfuscate);
