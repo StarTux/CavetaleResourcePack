@@ -53,6 +53,19 @@ either build mode. The packaged PNGs live under
 `assets/mytems/textures/entity/equipment` in the `humanoid`,
 `humanoid_leggings`, and `wings` folders.
 
+## Tooltip styles
+
+Put tooltip sprites under
+`src/resourcepack/assets/mytems/textures/gui/sprites/tooltip`. The
+`tooltip_style` item component `mytems:name` uses these files:
+
+- `name_background.png`
+- `name_frame.png`
+
+Each has a `.png.mcmeta` with its nine-slice scaling. File names are
+kept in either build mode because the client derives them from the
+component.
+
 ## Build Default Font
 
 TODO write me a procedure so I don't forget each time a new version is

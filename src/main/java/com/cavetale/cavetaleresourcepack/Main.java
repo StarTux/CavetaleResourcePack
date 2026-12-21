@@ -143,6 +143,7 @@ public final class Main {
         buildMytemsAnimations();
         buildFarming();
         buildEquipment(SOURCE, dest);
+        copyTooltipSprites(SOURCE, dest);
         // Pack it up
         final Path zipPath = Paths.get("target/Cavetale.zip");
         final Path sha1Path = Paths.get("target/Cavetale.zip.sha1");
@@ -916,6 +917,27 @@ public final class Main {
         for (final Map.Entry<String, Map<String, List<EquipmentLayer>>> entry : layersByName.entrySet()) {
             final Path modelDest = equipmentDest.resolve(entry.getKey() + ".json");
             Json.save(modelDest.toFile(), Map.of("layers", entry.getValue()), !doObfuscate);
+        }
+    }
+
+    /**
+     * Copy the tooltip sprites. The client derives their paths from
+     * the tooltip_style item component, so names are never obfuscated.
+     */
+    private static void copyTooltipSprites(final Path source, final Path dest) throws IOException {
+        final Path relative = Path.of("assets/mytems/textures/gui/sprites/tooltip");
+        final List<Path> files;
+        try (Stream<Path> stream = Files.list(source.resolve(relative))) {
+            files = stream.filter(Files::isRegularFile).sorted().toList();
+        }
+        for (final Path file : files) {
+            final String filename = file.getFileName().toString();
+            final Path output = dest.resolve(relative).resolve(filename);
+            if (filename.endsWith(".png")) {
+                copyPng(file, output);
+            } else if (filename.endsWith(".png.mcmeta")) {
+                copyJson(file, output);
+            }
         }
     }
 
