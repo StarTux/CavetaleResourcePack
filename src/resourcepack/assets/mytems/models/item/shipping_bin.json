@@ -1,0 +1,13 @@
+{
+    "parent": "minecraft:block/cube",
+    "gui_light": "side",
+    "textures": {
+	"up": "mytems:item/shipping_bin_top",
+	"down": "mytems:item/shipping_bin_bottom",
+	"east": "mytems:item/shipping_bin_side",
+	"south": "mytems:item/shipping_bin_side",
+	"west": "mytems:item/shipping_bin_side",
+	"north": "mytems:item/shipping_bin_side",
+	"particle": "mytems:item/shipping_bin_side"
+    }
+}
