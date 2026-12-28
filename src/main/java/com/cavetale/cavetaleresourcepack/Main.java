@@ -11,6 +11,7 @@ import com.cavetale.farming.PlantVariety;
 import com.cavetale.mytems.Mytems;
 import com.cavetale.mytems.MytemsCategory;
 import com.cavetale.mytems.MytemsTag;
+import com.cavetale.mytems.item.linkportal.LinkPortalColor;
 import com.cavetale.mytems.item.pocketmob.PocketMobType;
 import java.awt.image.BufferedImage;
 import java.io.FileOutputStream;
@@ -560,6 +561,11 @@ public final class Main {
                 final ItemModelModel itemModel = itemsModel.makeModel(modelPackPath.toString());
                 if (MytemsTag.FURNITURE.isTagged(mytems)) {
                     itemModel.addDyeTint(0xff_ff_ff_ff);
+                }
+                if (mytems == Mytems.LINK_PORTAL) {
+                    // See LinkPortalItem for the order of colors
+                    itemModel.addCustomModelDataTint(0, LinkPortalColor.DEFAULT.inside.asRGB());
+                    itemModel.addCustomModelDataTint(1, LinkPortalColor.DEFAULT.rim.asRGB());
                 }
                 Json.save(itemsModelPath.toFile(), itemsModel, !doObfuscate);
             }

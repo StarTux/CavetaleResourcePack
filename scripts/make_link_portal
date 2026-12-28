@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Generate the animated link portal textures.
+
+Both layers are grayscale. The client tints them with the custom model
+data colors of the item, see LinkPortalColor in Mytems. All noise is
+periodic, so the animations loop seamlessly.
+
+Requires Pillow and numpy. Run from the root of this repository.
+"""
+import json
+import os
+
+import numpy as np
+from PIL import Image
+
+DEST = 'src/resourcepack/assets/mytems/textures/item/link_portal'
+W, H = 32, 64
+TAU = 2 * np.pi
+
+# Normalized coordinates: the oval touches the texture edge at r = 1.
+YS, XS = np.mgrid[0:H, 0:W]
+X = (XS + 0.5 - W / 2) / (W / 2)
+Y = (YS + 0.5 - H / 2) / (H / 2)
+R = np.hypot(X, Y)
+A = np.arctan2(Y, X)
+
+
+def quantize(value, steps):
+    """Reduce the shades for a pixel art look."""
+    return np.round(np.clip(value, 0, 1) * steps) / steps
+
+
+def inside(t):
+    """Slowly turning arms, sinking toward a dark center."""
+    swirl = A + 3.2 * (1 - R)
+    arms = np.sin(3 * swirl - TAU * t + 0.8 * np.sin(6 * R + TAU * t))
+    haze = np.sin(2 * swirl + 9 * R + TAU * t) * np.sin(5 * X + 2 * np.sin(TAU * t) + 3 * Y)
+    value = 0.50 + 0.24 * arms + 0.16 * haze
+    value *= 0.45 + 0.65 * np.clip(R, 0, 1) ** 1.2
+    # The rim casts some light on the inside
+    value += 0.38 * np.clip((R - 0.68) / 0.3, 0, 1) ** 2
+    # Rare motes, each pulsing at its own time
+    rng = np.random.default_rng(7)
+    for _ in range(16):
+        angle, radius, phase = rng.random(3)
+        radius = 0.15 + 0.6 * radius
+        angle = TAU * angle + 0.5 * np.sin(TAU * (t + phase))
+        x = int(W / 2 + radius * np.cos(angle) * W / 2)
+        y = int(H / 2 + radius * np.sin(angle) * H / 2)
+        value[y, x] += 0.55 * max(0, np.sin(TAU * (t + phase))) ** 3
+    return 0.12 + 0.88 * quantize(value, 14), R < 0.93
+
+
+def rim(t):
+    """A bright ring with energy running along its inner edge."""
+    flames = (0.5 * np.sin(5 * A - TAU * t)
+              + 0.3 * np.sin(9 * A + TAU * 2 * t)
+              + 0.2 * np.sin(14 * A - TAU * 3 * t))
+    inner = 0.83 - 0.055 * flames
+    pulse = 0.5 + 0.5 * np.sin(3 * A - TAU * 2 * t)
+    core = 1 - np.abs(R - 0.92) / 0.13
+    value = 0.62 + 0.30 * core + 0.18 * pulse * core
+    return quantize(value, 12), (R > inner) & (R < 1.0)
+
+
+def save(name, layer, frames, frametime, interpolate):
+    strip = np.zeros((H * frames, W, 4), dtype=np.uint8)
+    for i in range(frames):
+        value, mask = layer(i / frames)
+        frame = strip[i * H:(i + 1) * H]
+        frame[..., :3] = np.round(255 * np.clip(value, 0, 1))[..., None]
+        # Cutout only: alpha is never partial, which keeps sorting trivial.
+        frame[..., 3] = np.where(mask, 255, 0)
+    path = os.path.join(DEST, name + '.png')
+    Image.fromarray(strip, 'RGBA').save(path, optimize=True)
+    animation = {'width': W, 'height': H, 'frametime': frametime, 'interpolate': interpolate}
+    with open(path + '.mcmeta', 'w', encoding='utf-8') as file:
+        json.dump({'animation': animation}, file, indent=4)
+        file.write('\n')
+
+
+def save_font():
+    """The chat glyph is not tinted, but plugins may color it."""
+    size = 16
+    ys, xs = np.mgrid[0:size, 0:size]
+    r = np.hypot((xs + 0.5 - 8) / 5, (ys + 0.5 - 8) / 8)
+    image = np.zeros((size, size, 4), dtype=np.uint8)
+    image[r < 1] = (255, 255, 255, 255)
+    image[r < 0.72] = (120, 120, 120, 255)
+    image[r < 0.4] = (70, 70, 70, 255)
+    Image.fromarray(image, 'RGBA').save(os.path.join(DEST, 'link_portal_font.png'), optimize=True)
+
+
+if __name__ == '__main__':
+    os.makedirs(DEST, exist_ok=True)
+    save('link_portal_inside', inside, 32, 4, True)
+    # Interpolation would blend the alpha of the moving edge
+    save('link_portal_rim', rim, 16, 2, False)
+    save_font()
