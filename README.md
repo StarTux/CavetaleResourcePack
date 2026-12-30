@@ -5,9 +5,8 @@ and Core.  Some special propreties may be hardcoded.
 
 ## Pocket Mobs
 
-Pocket Mobs and their colors are hardcoded in the Mytems class
-`PocketMobType`.  The PocketMob plugin has the utility to generate
-said enum with color codes.
+Pocket Mobs use the vanilla model of their spawn egg, which is the
+material in the Mytems enum.
 
 ## Bow Pulling
 

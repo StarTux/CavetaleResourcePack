@@ -12,7 +12,6 @@ import com.cavetale.mytems.Mytems;
 import com.cavetale.mytems.MytemsCategory;
 import com.cavetale.mytems.MytemsTag;
 import com.cavetale.mytems.item.linkportal.LinkPortalColor;
-import com.cavetale.mytems.item.pocketmob.PocketMobType;
 import java.awt.image.BufferedImage;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -156,12 +155,8 @@ public final class Main {
             final Path itemsModelPath = MYTEMS_ITEMS.resolve(mytems.id + ".json");
             final ItemsModel itemsModel = new ItemsModel();
             if (mytems.category == MytemsCategory.POCKET_MOB) {
-                final PackPath path = PackPath.mytemsItem("pocket_mob");
-                final PackPath packPath = modelPathMap.getOrDefault(path, path);
-                final ItemModelModel itemModel = itemsModel.makeModel(packPath.toString());
-                final PocketMobType type = PocketMobType.of(mytems);
-                itemModel.addDyeTint(type.layer0 | 0xff000000);
-                itemModel.addDyeTint(type.layer1 | 0xff000000);
+                // Use the vanilla spawn egg
+                itemsModel.model(PackPath.minecraftItem(mytems.material.getKey().getKey()).toString());
                 Json.save(itemsModelPath.toFile(), itemsModel, !doObfuscate);
                 continue;
             }
