@@ -35,8 +35,6 @@
           <mainClass>com.cavetale.cavetaleresourcepack.Main</mainClass>
           <arguments>
             <argument>-ov</argument>
-            <argument>src/resourcepack</argument>
-            <argument>vanilla</argument>
           </arguments>
           <classpathScope>test</classpathScope>
 	</configuration>
