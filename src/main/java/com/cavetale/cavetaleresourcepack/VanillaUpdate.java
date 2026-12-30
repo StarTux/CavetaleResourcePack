@@ -123,6 +123,11 @@ public final class VanillaUpdate {
                 if (character != null) usedCharacters.add((int) character);
             }
         }
+        if (Files.isRegularFile(Main.LEGACY_FONT)) {
+            for (FontProviderJson it : Json.load(Main.LEGACY_FONT.toFile(), FontJson.class).getProviders()) {
+                for (String character : it.allCharacters()) usedCharacters.add((int) character.charAt(0));
+            }
+        }
     }
 
     private int nextCharacter(final int min) {

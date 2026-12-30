@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -375,10 +374,10 @@ public final class Main {
      */
     private static List<FontProviderJson> makeLegacyFontProviders(final List<FontProviderJson> current) {
         final List<FontProviderJson> result = new ArrayList<>(Json.load(LEGACY_FONT.toFile(), FontJson.class).getProviders());
-        final Set<String> characters = new HashSet<>();
+        final Map<String, String> characters = new HashMap<>();
         final List<String> missing = new ArrayList<>();
         for (FontProviderJson it : result) {
-            characters.addAll(it.allCharacters());
+            for (String character : it.allCharacters()) characters.put(character, it.getFile());
             if (it.getFile() == null) continue;
             final PackPath path = it.texturePath();
             if (!path.getNamespace().equals("minecraft") && !texturePathMap.containsKey(path)) missing.add(path.toString());
@@ -387,7 +386,14 @@ public final class Main {
             throw new IllegalStateException("Textures required by " + LEGACY_FONT + " are missing: " + String.join(", ", missing));
         }
         for (FontProviderJson it : current) {
-            if (Collections.disjoint(characters, it.allCharacters())) result.add(it);
+            for (String character : it.allCharacters()) {
+                if (!characters.containsKey(character) || Objects.equals(characters.get(character), it.getFile())) continue;
+                throw new IllegalStateException(
+                    it.getFile() + ": Character 0x" + Integer.toHexString((int) character.charAt(0))
+                    + " belongs to " + characters.get(character) + " in the legacy font"
+                );
+            }
+            if (Collections.disjoint(characters.keySet(), it.allCharacters())) result.add(it);
         }
         Collections.sort(result);
         return result;
@@ -463,12 +469,14 @@ public final class Main {
      */
     private static void saveFont(final Path path, final List<FontProviderJson> providers) throws IOException {
         Files.createDirectories(path.getParent());
+        final Map<String, String> files = new HashMap<>();
         for (FontProviderJson it : providers) {
             if (it.getFile() == null) continue;
             final PackPath texture = it.texturePath();
-            it.setFile(texturePathMap.getOrDefault(texture, texture).toString() + ".png");
+            files.put(it.getFile(), texturePathMap.getOrDefault(texture, texture).toString() + ".png");
         }
-        Json.save(path.toFile(), FontJson.ofList(providers), !doObfuscate);
+        final List<FontProviderJson> result = providers.stream().map(it -> it.withFile(files.get(it.getFile()))).toList();
+        Json.save(path.toFile(), FontJson.ofList(result), !doObfuscate);
         System.out.println("Font " + path + ": " + providers.size() + " providers");
     }
 

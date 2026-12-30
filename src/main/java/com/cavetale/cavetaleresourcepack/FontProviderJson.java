@@ -29,6 +29,17 @@ public final class FontProviderJson implements Comparable<FontProviderJson> {
         return json;
     }
 
+    public FontProviderJson withFile(final String newFile) {
+        final FontProviderJson json = new FontProviderJson();
+        json.type = type;
+        json.file = newFile;
+        json.ascent = ascent;
+        json.height = height;
+        json.chars = chars;
+        json.advances = advances;
+        return json;
+    }
+
     /**
      * The texture without the file extension.
      */
