@@ -66,7 +66,18 @@ Each has a `.png.mcmeta` with its nine-slice scaling. File names are
 kept in either build mode because the client derives them from the
 component.
 
-## Build Default Font
+## New Minecraft version
 
-TODO write me a procedure so I don't forget each time a new version is
-released.
+The regular build does not need any vanilla files. Once per version:
+
+1. Start the version in the Minecraft launcher, so that its client is in
+   `~/.minecraft/versions`.
+2. Update and install `cavetale-pom-base`.
+3. Run `./vanillaupdate VERSION`, for example `./vanillaupdate 26.4.1`.
+4. Review and commit the changes in Core and `pack.mcmeta`.
+5. Install Core, then build this pack.
+
+The script adds new items, effects, and paintings to the font enums in
+`../Core` and sets the pack format. It also checks that every vanilla
+texture used by the fonts still exists. If one is missing, it lists the
+problems and writes nothing.

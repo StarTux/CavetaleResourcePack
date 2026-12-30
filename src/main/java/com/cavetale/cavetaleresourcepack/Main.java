@@ -64,6 +64,7 @@ public final class Main {
             + "\n OPTIONS"
             + "\n -o --obfuscate  Obfuscate the output"
             + "\n -v --verbose    Verbose output"
+            + "\n --vanillaupdate VERSION\tUpdate Core and the pack format from the vanilla client"
             + "\n --makegif PNG SCALE\tMake a gif";
         throw new IllegalArgumentException(usage);
     }
@@ -79,6 +80,10 @@ public final class Main {
                 case "verbose":
                     verbose = true;
                     break;
+                case "vanillaupdate":
+                    if (i != args.length - 2) return false;
+                    VanillaUpdate.run(args[i + 1]);
+                    return true;
                 case "makegif":
                     if (i != 0 || args.length != 3) return false;
                     GifMaker.makeGif(args[i + 1], Integer.parseInt(args[i + 2]));

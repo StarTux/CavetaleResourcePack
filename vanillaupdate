@@ -1,0 +1,7 @@
+#!/bin/bash
+# Update Core and the pack format from the client in ~/.minecraft/versions
+if [ $# != 1 ]; then
+    echo "Usage: $0 VERSION" >&2
+    exit 1
+fi
+mvn package exec:java -Dexec.args="-v --vanillaupdate $1"
