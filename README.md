@@ -25,6 +25,21 @@ Shield blocking is automatically generated.
 Where NNN is a 3-digit number of the current compass angle, from 0 to
 360.
 
+## Fonts and sprites
+
+- `minecraft:default` has the essential glyphs, for text without a
+  font: language files, and names in the global tab list.
+- `cavetale:glyphs` has the glyphs which cannot be a sprite, such as
+  GUI backgrounds, wide icons, paintings and spaces.
+- `cavetale:default` is the legacy font.  Its old glyphs are frozen in
+  `src/legacy/default.json` because they may be on signs.  They no
+  longer depend on Core and Mytems.  The build fails if one of their
+  textures is missing.  Delete the file to drop the font once nothing
+  uses it.
+- Sprites in the `minecraft:items` atlas have readable names, even with
+  obfuscation: `mytems:glyph/<id>` for Mytems and
+  `cavetale:glyph/<name>` for DefaultFont.
+
 ## Animations
 
 Font glyphs of animated textures chat will generally use the topmost

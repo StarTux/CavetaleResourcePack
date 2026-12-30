@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,7 @@ public final class Main {
     static Map<PackPath, BufferedImage> textureImageMap = new HashMap<>();
     private static int nextObfuscatedFile;
     static final Path SOURCE = Path.of("src/resourcepack");
+    static final Path LEGACY_FONT = Path.of("src/legacy/default.json");
     static final Path DEST = Paths.get("target/resourcepack");
     static final Path MYTEMS_ITEMS = DEST.resolve("assets/mytems/items");
 
@@ -128,9 +130,9 @@ public final class Main {
         makeTextureFiles(SOURCE, dest, Paths.get("assets/cavetale/textures/font"));
         copyExistingModelFiles(SOURCE, dest, Paths.get("assets/mytems/models/item"));
         buildMytemModels(dest);
-        buildDefaultFont(dest, dest.resolve("assets/cavetale/font"), true);
-        buildDefaultFont(dest, dest.resolve("assets/minecraft/font"), false);
         buildMytemsAnimations();
+        buildFonts(dest);
+        buildSpriteAliases(dest);
         buildFarming();
         buildEquipment(SOURCE, dest);
         copyTooltipSprites(SOURCE, dest);
@@ -346,21 +348,143 @@ public final class Main {
         }
     }
 
-    static void buildDefaultFont(Path dest, Path fontDest, boolean all) throws IOException {
-        Files.createDirectories(fontDest);
-        List<FontProviderJson> fontProviderList = new ArrayList<>();
-        fontProviderList.addAll(Fonts.toList(DefaultFont.class, texturePathMap, all));
-        fontProviderList.addAll(Fonts.toList(VanillaEffects.class, texturePathMap, all));
-        fontProviderList.addAll(Fonts.toList(VanillaPaintings.class, texturePathMap, all));
-        fontProviderList.addAll(Fonts.toList(VanillaItems.class, texturePathMap, all));
+    /**
+     * Build all fonts.
+     *
+     * - minecraft:default has the essential glyphs, for text without a
+     *   font.  This includes the language files and the global tab list.
+     * - cavetale:glyphs has the glyphs which cannot be displayed as a
+     *   sprite.
+     * - cavetale:default is the legacy font.  See makeLegacyFontProviders().
+     */
+    private static void buildFonts(final Path dest) throws IOException {
+        saveFont(dest.resolve("assets/minecraft/font/default.json"), makeFontProviders(false));
+        final List<FontProviderJson> all = makeFontProviders(true);
+        saveFont(dest.resolve("assets/cavetale/font/glyphs.json"), all.stream().filter(it -> !isSprite(it)).toList());
+        if (Files.isRegularFile(LEGACY_FONT)) {
+            saveFont(dest.resolve("assets/cavetale/font/default.json"), makeLegacyFontProviders(all));
+        }
+    }
+
+    /**
+     * Load the frozen legacy font.  Its glyphs may appear in the world,
+     * for example on signs, so it does not depend on the enums.  Delete
+     * the file to get rid of it when a new world starts.
+     *
+     * Glyphs which were added to the enums later are appended.
+     */
+    private static List<FontProviderJson> makeLegacyFontProviders(final List<FontProviderJson> current) {
+        final List<FontProviderJson> result = new ArrayList<>(Json.load(LEGACY_FONT.toFile(), FontJson.class).getProviders());
+        final Set<String> characters = new HashSet<>();
+        final List<String> missing = new ArrayList<>();
+        for (FontProviderJson it : result) {
+            characters.addAll(it.allCharacters());
+            if (it.getFile() == null) continue;
+            final PackPath path = it.texturePath();
+            if (!path.getNamespace().equals("minecraft") && !texturePathMap.containsKey(path)) missing.add(path.toString());
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Textures required by " + LEGACY_FONT + " are missing: " + String.join(", ", missing));
+        }
+        for (FontProviderJson it : current) {
+            if (Collections.disjoint(characters, it.allCharacters())) result.add(it);
+        }
+        Collections.sort(result);
+        return result;
+    }
+
+    /**
+     * Sprites are always 8 by 8 pixels, so only square textures of that
+     * size qualify.  Paintings come in many shapes and we do not have
+     * their textures here.
+     */
+    private static boolean isSprite(final FontProviderJson provider) {
+        if (provider.getFile() == null) return false;
+        final PackPath path = provider.texturePath();
+        if (path.getNamespace().equals("minecraft")) return !path.getFolder().equals("painting");
+        return isSpriteTexture(path);
+    }
+
+    /**
+     * Icons are square, or have square frames and an animation file.
+     * GUI backgrounds are also square, but much larger.
+     */
+    private static boolean isSpriteTexture(final PackPath path) {
+        final BufferedImage image = textureImageMap.get(path);
+        if (image == null || image.getWidth() > 128) return false;
+        if (image.getWidth() == image.getHeight()) return true;
+        return image.getHeight() % image.getWidth() == 0
+            && Files.isRegularFile(DEST.resolve(texturePathMap.get(path).toPath("textures", ".png.mcmeta")));
+    }
+
+    /**
+     * Give every Mytem and small icon a readable sprite name.  The
+     * server does not know the obfuscated names.  They are in the items
+     * atlas.
+     *
+     * - mytems:glyph/id
+     * - cavetale:glyph/name, for DefaultFont
+     */
+    private static void buildSpriteAliases(final Path dest) throws IOException {
+        final List<Map<String, String>> sources = new ArrayList<>();
+        for (Mytems mytems : Mytems.values()) {
+            final PackPath texture = getGlyphTexture(mytems);
+            if (!isSpriteTexture(texture)) continue;
+            sources.add(makeSpriteAlias(texture, "mytems:glyph/" + mytems.id));
+        }
+        for (DefaultFont it : DefaultFont.values()) {
+            final PackPath texture = PackPath.fromString(it.getFilename());
+            if (it.getHeight() != 8 || !isSpriteTexture(texture)) continue;
+            sources.add(makeSpriteAlias(texture, "cavetale:glyph/" + it.name().toLowerCase()));
+        }
+        final Path path = dest.resolve("assets/minecraft/atlases/items.json");
+        Files.createDirectories(path.getParent());
+        Json.save(path.toFile(), Map.of("sources", sources), !doObfuscate);
+        System.out.println("Sprite aliases: " + sources.size());
+    }
+
+    private static Map<String, String> makeSpriteAlias(final PackPath texture, final String name) {
+        final Map<String, String> source = new LinkedHashMap<>();
+        source.put("type", "minecraft:single");
+        source.put("resource", texturePathMap.get(texture).toString());
+        source.put("sprite", name);
+        return source;
+    }
+
+    private static PackPath getGlyphTexture(final Mytems mytems) {
+        final PackPath path = PackPath.mytemsItem(mytems.id + "_font");
+        return texturePathMap.containsKey(path)
+            ? path
+            : PackPath.mytemsItem(mytems.id);
+    }
+
+    /**
+     * Save a font with the (maybe obfuscated) texture file paths.
+     */
+    private static void saveFont(final Path path, final List<FontProviderJson> providers) throws IOException {
+        Files.createDirectories(path.getParent());
+        for (FontProviderJson it : providers) {
+            if (it.getFile() == null) continue;
+            final PackPath texture = it.texturePath();
+            it.setFile(texturePathMap.getOrDefault(texture, texture).toString() + ".png");
+        }
+        Json.save(path.toFile(), FontJson.ofList(providers), !doObfuscate);
+        System.out.println("Font " + path + ": " + providers.size() + " providers");
+    }
+
+    /**
+     * Make the font providers of all enums, with readable texture names.
+     */
+    private static List<FontProviderJson> makeFontProviders(final boolean all) {
+        final List<FontProviderJson> fontProviderList = new ArrayList<>();
+        fontProviderList.addAll(Fonts.toList(DefaultFont.class, all));
+        fontProviderList.addAll(Fonts.toList(VanillaEffects.class, all));
+        fontProviderList.addAll(Fonts.toList(VanillaPaintings.class, all));
+        fontProviderList.addAll(Fonts.toList(VanillaItems.class, all));
         for (Mytems mytems : Mytems.values()) {
             if (!all && !mytems.isEssential()) continue;
             if (mytems.character == 0) continue;
-            PackPath clearPackPath;
-            clearPackPath = PackPath.mytemsItem(mytems.id + "_font");
-            if (!texturePathMap.containsKey(clearPackPath)) clearPackPath = PackPath.mytemsItem(mytems.id);
-            final PackPath packPath = texturePathMap.get(clearPackPath);
-            if (packPath == null) throw new NullPointerException(mytems + ": packPath=null");
+            final PackPath clearPackPath = getGlyphTexture(mytems);
             FontProviderJson it;
             BufferedImage image = textureImageMap.get(clearPackPath);
             if (image == null) throw new NullPointerException("buildMytemsDefaultFont " + mytems + " " + clearPackPath);
@@ -368,7 +492,7 @@ public final class Main {
                 if ((int) mytems.character < 0xE000) {
                     System.err.println(mytems + ": Character out of range: 0x" + Integer.toHexString((int) mytems.character));
                 }
-                it = new FontProviderJson("bitmap", packPath.toString() + ".png", 8, 8, List.of(mytems.character + ""));
+                it = new FontProviderJson("bitmap", clearPackPath.toString() + ".png", 8, 8, List.of(mytems.character + ""));
             } else if (mytems.characters.length > 1) {
                 int ratio = image.getHeight() / image.getWidth();
                 if (mytems.characters.length != ratio) {
@@ -383,7 +507,7 @@ public final class Main {
                     }
                     list.add("" + chr);
                 }
-                it = new FontProviderJson("bitmap", packPath.toString() + ".png", w, w, list);
+                it = new FontProviderJson("bitmap", clearPackPath.toString() + ".png", w, w, list);
             } else {
                 if ((int) mytems.character < 0xE000) {
                     System.err.println(mytems + ": Character out of range: 0x" + Integer.toHexString((int) mytems.character));
@@ -398,12 +522,12 @@ public final class Main {
                              ? mytems.character + ""
                              : "\u0000");
                 }
-                it = new FontProviderJson("bitmap", packPath.toString() + ".png", w, w, list);
+                it = new FontProviderJson("bitmap", clearPackPath.toString() + ".png", w, w, list);
             }
             fontProviderList.add(it);
         }
         Collections.sort(fontProviderList);
-        Json.save(fontDest.resolve("default.json").toFile(), FontJson.ofList(fontProviderList), !doObfuscate);
+        return fontProviderList;
     }
 
     /**

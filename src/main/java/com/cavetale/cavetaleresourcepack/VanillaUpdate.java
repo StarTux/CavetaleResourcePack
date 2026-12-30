@@ -84,6 +84,7 @@ public final class VanillaUpdate {
         updatePaintings(output);
         updatePackFormat(versionJson, output);
         checkFont(DefaultFont.class);
+        checkLegacyFont();
         if (!errors.isEmpty()) {
             throw new IllegalStateException(
                 errors.size() + " problems with " + version + ", nothing was written:\n  " + String.join("\n  ", errors)
@@ -276,6 +277,16 @@ public final class VanillaUpdate {
      */
     private boolean isItem(final Material material) {
         return Files.isRegularFile(assets.resolve("items/" + material.getKey().getKey() + ".json"));
+    }
+
+    private void checkLegacyFont() {
+        if (!Files.isRegularFile(Main.LEGACY_FONT)) return;
+        for (FontProviderJson it : Json.load(Main.LEGACY_FONT.toFile(), FontJson.class).getProviders()) {
+            if (it.getFile() == null) continue;
+            final PackPath path = it.texturePath();
+            if (!path.getNamespace().equals("minecraft") || exists(path.toString())) continue;
+            errors.add("Missing texture: " + Main.LEGACY_FONT + ": " + path);
+        }
     }
 
     private String findItemTexture(final Material material) throws IOException {

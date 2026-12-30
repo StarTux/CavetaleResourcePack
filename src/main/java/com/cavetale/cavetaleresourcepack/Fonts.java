@@ -10,11 +10,11 @@ import java.util.TreeMap;
 public final class Fonts {
     private Fonts() { }
 
-    public static FontProviderJson toJson(Font font, Map<PackPath, PackPath> pathMap) {
+    public static FontProviderJson toJson(final Font font) {
         FontProviderJson json = new FontProviderJson();
         json.setType("bitmap");
         PackPath file = PackPath.fromString(font.getFilename());
-        json.setFile(pathMap.getOrDefault(file, file).toString() + ".png");
+        json.setFile(file.toString() + ".png");
         json.setAscent(font.getAscent());
         json.setHeight(font.getHeight());
         List<String> chars = new ArrayList<>();
@@ -26,7 +26,7 @@ public final class Fonts {
         return json;
     }
 
-    public static <E extends Enum<E> & Font> List<FontProviderJson> toList(Class<E> fontClass, Map<PackPath, PackPath> pathMap, boolean all) {
+    public static <E extends Enum<E> & Font> List<FontProviderJson> toList(final Class<E> fontClass, final boolean all) {
         final List<FontProviderJson> list = new ArrayList<>();
         final Map<String, FontProviderJson> filenameMap = new HashMap<>();
         final Map<String, Integer> advances = new TreeMap<>();
@@ -45,7 +45,7 @@ public final class Fonts {
             if (json != null && it.getHeight() > 0) {
                 json.getChars().add("" + it.getCharacter());
             } else {
-                final FontProviderJson bitmap = toJson(it, pathMap);
+                final FontProviderJson bitmap = toJson(it);
                 list.add(bitmap);
                 filenameMap.put(it.getFilename(), bitmap);
             }

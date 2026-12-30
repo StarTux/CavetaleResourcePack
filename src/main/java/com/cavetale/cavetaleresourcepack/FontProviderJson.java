@@ -29,6 +29,22 @@ public final class FontProviderJson implements Comparable<FontProviderJson> {
         return json;
     }
 
+    /**
+     * The texture without the file extension.
+     */
+    public PackPath texturePath() {
+        return PackPath.fromString(file.substring(0, file.length() - ".png".length()));
+    }
+
+    /**
+     * All characters which are not blank.
+     */
+    public List<String> allCharacters() {
+        return chars != null
+            ? chars.stream().filter(it -> !it.equals("\u0000")).toList()
+            : List.copyOf(advances.keySet());
+    }
+
     @Override
     public int compareTo(final FontProviderJson other) {
         return firstCharacter().compareTo(other.firstCharacter());
